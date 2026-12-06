@@ -1,6 +1,8 @@
 # Reliable Document Extraction under OCR Errors
 
-CSCE 625 major project: Hari Krishna Shivanathri, Pradyumna Yerabati Venkata, Soumyadip Sarkar.
+CSCE 625 (Texas A&M, Fall 2026) major project: Hari Krishna Shivanathri ([harikrishna-TAMU](https://github.com/harikrishna-TAMU)), Pradyumna Yerabati Venkata ([pradyumna-1402](https://github.com/pradyumna-1402)), Soumyadip Sarkar ([soumyadipsarkar2](https://github.com/soumyadipsarkar2)).
+
+Final report: [report/report.pdf](report/report.pdf).
 
 We label CORD receipt fields with LayoutLMv3-base when the OCR input is wrong, and add:
 
@@ -33,7 +35,7 @@ rde/
 
 ```bash
 python3 -m venv --system-site-packages .venv
-.venv/bin/pip install datasets pytesseract gradio      # plus torch, transformers, matplotlib
+.venv/bin/pip install -r requirements.txt
 brew install tesseract
 .venv/bin/python prepare_data.py                        # ~5 min
 .venv/bin/python run_experiments.py                     # tuning + 21 runs (~18 h on an M5 laptop)
@@ -114,3 +116,7 @@ Summary (seed 0): with docTR our pipeline reaches 78 F1 on clean photos (ceiling
 ## Significance check
 
 `bootstrap_ci.py` re-predicts the test suites with the local seed-0 checkpoints (B1, B2, A2, Full, Full-v2), stores per-receipt entity counts in `results/per_receipt_seed0.json`, and reports paired bootstrap 95% intervals over the 100 test receipts in `results/bootstrap_ci.json`. Only the augmentation effect (B2 − B1) is clearly significant; the 0.5–2 F1 gains of the consistency loss and gate repeat across seeds but their intervals include zero.
+
+## What is not in the repository
+
+CORD itself (downloaded from Hugging Face by `prepare_data.py`), the generated Track A/B data and degraded photos, model checkpoints (~250 MB each) and per-run raw predictions. `runs/*/test_metrics.json` holds every run's test scores, so `analyze.py` rebuilds the main tables; the review and gate tables also need the raw predictions written by `train.py`.
