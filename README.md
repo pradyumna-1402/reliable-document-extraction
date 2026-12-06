@@ -2,7 +2,7 @@
 
 CSCE 625 (Texas A&M, Fall 2026) major project: Hari Krishna Shivanathri ([harikrishna-TAMU](https://github.com/harikrishna-TAMU)), Pradyumna Yerabati Venkata ([pradyumna-1402](https://github.com/pradyumna-1402)), Soumyadip Sarkar ([soumyadipsarkar2](https://github.com/soumyadipsarkar2)).
 
-Final report: [report/report.pdf](report/report.pdf).
+Final report: [report/Final Report.pdf](report/Final%20Report.pdf) (LaTeX source: `report/Final_Report.tex`, build with `tectonic Final_Report.tex`).
 
 We label CORD receipt fields with LayoutLMv3-base when the OCR input is wrong, and add:
 
