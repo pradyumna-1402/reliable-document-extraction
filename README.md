@@ -117,6 +117,21 @@ Summary (seed 0): with docTR our pipeline reaches 78 F1 on clean photos (ceiling
 
 `bootstrap_ci.py` re-predicts the test suites with the local seed-0 checkpoints (B1, B2, A2, Full, Full-v2), stores per-receipt entity counts in `results/per_receipt_seed0.json`, and reports paired bootstrap 95% intervals over the 100 test receipts in `results/bootstrap_ci.json`. Only the augmentation effect (B2 − B1) is clearly significant; the 0.5–2 F1 gains of the consistency loss and gate repeat across seeds but their intervals include zero.
 
+## Data and pretrained models (download sources)
+
+The data and models are not stored in this repository. The code downloads them from these sources:
+
+| What | Source | License | Used by |
+|---|---|---|---|
+| CORD-v2 receipts (800/100/100 split) | https://huggingface.co/datasets/naver-clova-ix/cord-v2 (original release: https://github.com/clovaai/cord) | CC BY 4.0 | `rde/cord_data.py`, `prepare_data.py` |
+| LayoutLMv3-base (our backbone) | https://huggingface.co/microsoft/layoutlmv3-base | CC BY-NC-SA 4.0 | `rde/encoding.py`, `rde/model.py` |
+| Donut fine-tuned on CORD-v2 | https://huggingface.co/naver-clova-ix/donut-base-finetuned-cord-v2 | MIT | `bench_external.py` |
+| Qwen2.5-VL-7B-Instruct | https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct | Apache 2.0 | `bench_external.py` |
+| docTR OCR (db_resnet50 + crnn_vgg16_bn) | https://github.com/mindee/doctr | Apache 2.0 | `build_trackb_doctr.py` |
+| Tesseract OCR 5.5 | https://github.com/tesseract-ocr/tesseract | Apache 2.0 | `prepare_data.py` (Track B) |
+
+`prepare_data.py` rebuilds the whole Corrupted-CORD benchmark (Track A, Track B, alignment audit and confidence pools) from CORD-v2. LayoutLMv3's license is non-commercial, so models trained here inherit that restriction.
+
 ## What is not in the repository
 
 CORD itself (downloaded from Hugging Face by `prepare_data.py`), the generated Track A/B data and degraded photos, model checkpoints (~250 MB each) and per-run raw predictions. `runs/*/test_metrics.json` holds every run's test scores, so `analyze.py` rebuilds the main tables; the review and gate tables also need the raw predictions written by `train.py`.
