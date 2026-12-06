@@ -1,0 +1,557 @@
+\documentclass[11pt]{article}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\graphicspath{{../results/}}
+\captionsetup{font=small,labelfont=bf}
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+\newcommand{\pmstd}[2]{#1{\scriptsize$\pm$#2}}
+\newcommand{\ok}{\textcolor{green!45!black}{Supported}}
+\newcommand{\partly}{\textcolor{orange!80!black}{Partly}}
+
+\title{\vspace{-1.5em}\textbf{Reliable Document Extraction under OCR Errors}\\[0.3em]
+\large Final Project Report, CSCE 625 Artificial Intelligence, Fall 2026}
+\author{Hari Krishna Shivanathri \quad Pradyumna Yerabati Venkata \quad Soumyadip Sarkar\\
+\small Texas A\&M University \quad Instructor: Prof.\ Yi Zhou}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1em}
+
+\begin{abstract}
+\noindent
+Receipt field extraction models such as LayoutLMv3 are evaluated on clean OCR transcriptions, but real phone photos produce misread characters, missing words and shifted boxes. We study how to keep LayoutLMv3-base accurate on CORD receipts when its OCR input is wrong. We add three components: a 97-parameter \emph{reliability gate} that scales each word's text embedding using OCR confidence and local image quality; a \emph{consistency loss} that makes predictions on a clean receipt and its corrupted copy agree; and a \emph{review head} that scores each extracted field for human checking. We build a Corrupted-CORD benchmark with controlled errors (Track A) and real Tesseract OCR on degraded photos (Track B), and compare seven variants over three seeds. Corruption-aware training is the largest gain (+10.5 entity F1 on unseen error combinations). The full model adds a further +1.2 on unseen combinations and +2.1 at the highest severity, consistent over all seeds but within test-set uncertainty, at negligible inference cost. The consistency loss helps most on real OCR (+1.5 F1). The gate as designed barely moves away from 1; a supervised variant tried afterwards separates misread from correct words but does not add accuracy. In an end-to-end comparison with industry systems, OCR quality dominates: with the docTR OCR engine our pipeline reaches 77.9 field-value F1 on clean photos, against 83.4 for Donut and 45.1 for zero-shot Qwen2.5-VL-7B, and the tagger alone scores 87.7 on gold OCR text.
+\end{abstract}
+
+%==============================================================
+\section{Introduction and Project Overview}
+%==============================================================
+Expense reporting, bookkeeping, reimbursement and retail analytics all read fields such as item names, prices and totals from photographed receipts. The usual pipeline runs optical character recognition (OCR) and then a layout-aware language model that labels each OCR word with a field type. On the CORD receipt benchmark~\cite{park2019cord}, LayoutLMv3~\cite{huang2022layoutlmv3} reaches 96.56 entity F1. That number, like most reported results on CORD, uses the dataset's human-corrected transcriptions, not OCR output.
+
+Real receipts are printed on thermal paper that fades and creases, and they are photographed by hand under poor light. OCR then turns ``Milk'' into ``Mi1k'', drops faint words, and returns boxes that are off by a line. A single misread digit produces a wrong total, and nothing downstream warns the user. The extraction model has no idea which words to distrust: LayoutLMv3 has no input for OCR confidence, and its paper does not test it on noisy OCR.
+
+\textbf{Goal.} Keep receipt field extraction accurate when OCR makes mistakes, by learning how much to trust each OCR word, and flag uncertain fields for human review. Our research question is: \emph{can we still label receipt fields correctly when OCR words or positions are wrong, and can we tell which extracted fields to check?}
+
+\textbf{Contributions.}
+\begin{enumerate}
+\item \textbf{Model.} Three additions to LayoutLMv3-base: a learned reliability gate on the text embedding, a clean/corrupted consistency loss, and a review head on detached features (Section~\ref{sec:approach}).
+\item \textbf{Benchmark.} Corrupted-CORD: controlled errors at three severities with held-out error combinations (Track A), and real OCR on photos degraded at four levels, with an alignment audit (Track B).
+\item \textbf{Controlled study.} Seven variants $\times$ three seeds, including two simpler ways of using confidence (as an input feature and as a mask), each with a tuned knob. We test five pre-registered hypotheses (H1--H5) and report the negative results.
+\item \textbf{Industry comparison.} The same test photos read by Donut~\cite{kim2022donut}, Qwen2.5-VL-7B~\cite{bai2025qwen25vl}, and our model on Tesseract~\cite{smith2007tesseract} and docTR~\cite{doctr2021} OCR, scored by one script against CORD's official values.
+\end{enumerate}
+
+%==============================================================
+\section{Background and Related Work}
+%==============================================================
+\textbf{Layout-aware language models.} LayoutLM~\cite{xu2020layoutlm} added 2-D box embeddings to BERT. LayoutLMv2~\cite{xu2021layoutlmv2} and DocFormer~\cite{appalaraju2021docformer} add CNN image features. BROS~\cite{hong2022bros} and LiLT~\cite{wang2022lilt} model text and layout only. LayoutLMv3~\cite{huang2022layoutlmv3} uses linear image patches and unified masked pre-training, and is the strongest base-size model on CORD (96.56 F1; BROS 95.73, LiLT 96.07, DocFormer 96.33). All of these are fine-tuned and tested on CORD's corrected transcriptions with segment-level (line) boxes, and none takes OCR confidence as an input. They are accurate given good text, but treat every input word as fully reliable, which is the limitation we target.
+
+\textbf{OCR-free models.} Donut~\cite{kim2022donut} reads pixels with a Swin encoder and generates the parse as a token sequence, so it cannot be misled by an external OCR engine. It reports 84.1 field F1 on CORD. Its drawbacks are that it cannot be paired with a better OCR engine, it gives no per-field confidence, and it hallucinates text when the image is unclear. General vision-language models such as Qwen2.5-VL~\cite{bai2025qwen25vl} can extract fields zero-shot from a prompt, at a much higher compute cost.
+
+\textbf{Robustness to OCR noise.} Downstream NLP accuracy falls steadily with OCR error rate~\cite{vanstrien2020ocr}; common fixes are spell correction and training on noisy text. Noise-aware training for sequence labeling~\cite{namysl2020nat} adds a stability term that makes predictions on clean and noisy copies agree, in the spirit of stability training~\cite{zheng2016stability} and AugMix's consistency loss~\cite{hendrycks2020augmix}. We apply the same idea to a multimodal document model, and pair words across the two copies even when words are dropped or reordered.
+
+\textbf{Selective prediction.} A model that knows when it is wrong can send uncertain outputs to a person. The standard baselines are the classifier's maximum softmax probability~\cite{hendrycks2017baseline} and risk--coverage analysis~\cite{geifman2017selective}. We compare our review head against these baselines and against an OCR-confidence threshold, which is what many production pipelines use. Unlike prior work, we keep the OCR-plus-tagger design, make the tagger aware of OCR reliability, test it on real OCR, and compare against OCR-free and VLM systems on the same photos.
+
+%==============================================================
+\section{Problem Formulation}
+%==============================================================
+\textbf{Input.} A receipt photo $I$ and an OCR output of $n$ words in reading order, $\{(w_i, b_i, c_i)\}_{i=1}^{n}$. Here $w_i$ is the word's text, $b_i\in[0,1000]^4$ its normalized box, and $c_i\in[0,1]$ the OCR engine's confidence. From the photo we also compute a local quality vector $q_i\in\mathbb{R}^3$ inside each box: sharpness ($\log$ variance of the Laplacian), contrast (standard deviation) and darkness (ink fraction). The gate's input is $x_i=[c_i, q_i]\in\mathbb{R}^4$.
+
+\textbf{Output.} A BIO tag $y_i\in\mathcal{Y}$ for each word, over the 30 CORD-v2 field types ($|\mathcal{Y}|=61$, e.g.\ \texttt{menu.nm}, \texttt{menu.price}, \texttt{total.total\_price}). Maximal spans give fields $f=(k, v)$, a type $k$ and a value string $v$. Each field also receives a review score $s_f\in[0,1]$, the estimated probability that its value is wrong.
+
+\textbf{Objective.} With $p_\theta(y_i\mid\cdot)$ the tagger, $\tilde r$ a corrupted copy of a training receipt $r$, and $M$ the matched word pairs between them, we minimize
+\begin{equation}
+\mathcal{L}=\underbrace{\mathrm{CE}(r)+\mathrm{CE}(\tilde r)}_{\text{labels}}
++\lambda\,\frac{1}{|M|}\sum_{(i,j)\in M}\tfrac12\Big[\mathrm{KL}\big(p_i\,\|\,\tilde p_j\big)+\mathrm{KL}\big(\tilde p_j\,\|\,p_i\big)\Big]
++\mathcal{L}_{\text{review}}\;\big(+\,\mu\,\mathcal{L}_{\text{gate}}\big),
+\label{eq:loss}
+\end{equation}
+where $p_i$ and $\tilde p_j$ are the label distributions of clean word $i$ and its corrupted partner $j$. $\mathcal{L}_{\text{gate}}$ appears only in the post hoc gate-v2 study (Section~\ref{sec:gate}).
+
+\textbf{Assumptions.} The OCR engine is a black box that returns word boxes and per-word confidences. Reading order comes from the OCR's line grouping. There is one receipt per image, and the fields follow CORD's schema. At test time there is no clean copy and no consistency term: inference is one forward pass.
+
+\textbf{Success criteria.} (i) Entity F1 on corrupted inputs, including error combinations unseen in training, close to clean accuracy. (ii) Clean accuracy within about 1 F1 of a plain corruption-trained baseline. (iii) A review score that lets fewer wrong fields through than a confidence threshold at equal coverage. (iv) Negligible added parameters and latency. These are hypotheses H1--H5 from our mid-project plan (Table~\ref{tab:hyp}).
+
+%==============================================================
+\section{Proposed Approach}\label{sec:approach}
+%==============================================================
+\begin{figure}[t]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=2.2mm]},
+  box/.style={draw, rounded corners=3pt, align=center, minimum height=0.9cm, inner sep=4pt, fill=white},
+  new/.style={box, draw=red!60!black, very thick, fill=red!6},
+  data/.style={box, draw=gray!70, fill=gray!8},
+  lbl/.style={font=\scriptsize, text=black!70}]
+\node[data, minimum width=2.1cm] (photo) at (0,0) {Receipt\\photo $I$};
+\node[box, minimum width=2.3cm] (ocr) at (2.9,0) {OCR engine\\{\scriptsize Tesseract / docTR}};
+\node[new, text width=3.3cm] (gate) at (6.6,2.55) {\textbf{Reliability gate}\\{\scriptsize MLP $4\!\to\!16\!\to\!1$, 97 params}\\$g_i=\sigma(\mathrm{MLP}(c_i,q_i))$};
+\node[box, text width=2.9cm] (temb) at (6.6,1.0) {Text embedding\\$E(w_i)$};
+\node[circle, draw, thick, inner sep=1pt] (mul) at (8.75,1.0) {$\times$};
+\node[box, text width=2.9cm] (lemb) at (6.6,-0.2) {2-D layout\\embedding of $b_i$};
+\node[box, text width=2.9cm] (pemb) at (6.6,-1.4) {Image patches\\{\scriptsize $224^2$, 196 patches}};
+\node[box, minimum height=3.3cm, text width=2.2cm] (enc) at (10.6,-0.2) {LayoutLMv3-base encoder\\{\scriptsize 12 layers, 125M}};
+\node[box, text width=2.4cm] (cls) at (13.7,0.75) {Token classifier\\{\scriptsize 61 BIO labels}};
+\node[new, text width=2.4cm] (rev) at (13.7,-1.15) {\textbf{Review head}\\{\scriptsize on detached features}};
+\node[data, text width=2.2cm] (fields) at (16.7,0.75) {Fields\\{\scriptsize (type, value)}};
+\node[data, text width=2.2cm] (score) at (16.7,-1.15) {Review score $s_f$\\{\scriptsize max over words}};
+\draw[->] (photo) -- (ocr);
+\draw[->] (ocr.east) -- ++(0.35,0) |- (temb.west) node[lbl, pos=0.75, above] {$w_i$};
+\draw[->] (ocr.east) -- ++(0.35,0) |- (lemb.west) node[lbl, pos=0.75, above] {$b_i$};
+\draw[->] (ocr.north) |- (gate.west) node[lbl, pos=0.75, above] {$c_i$, quality $q_i$};
+\draw[->] (photo.south) |- (pemb.west);
+\draw[->] (gate.east) -| (mul.north) node[lbl, pos=0.3, above] {$g_i$};
+\draw[->] (temb) -- (mul);
+\draw[->] (mul.east) -- (mul.east -| enc.west);
+\draw[->] (lemb.east) -- (lemb.east -| enc.west);
+\draw[->] (pemb.east) -- (pemb.east -| enc.west);
+\draw[->] (enc.east |- cls.west) -- (cls.west) node[lbl, midway, above] {$h_i$};
+\draw[->, dashed] (enc.east |- rev.west) -- (rev.west);
+\draw[->, dashed] (cls.south) -- (rev.north) node[lbl, midway, right] {$\max p$, entropy};
+\draw[->] (cls) -- (fields);
+\draw[->] (rev) -- (score);
+% training panel
+\begin{scope}[yshift=-4.1cm]
+\node[data, text width=2.6cm] (clean) at (0.9,0.75) {Clean receipt $r$};
+\node[data, text width=2.6cm] (corr) at (0.9,-0.95) {Corrupted copy $\tilde r$\\{\scriptsize Track A, one error type}};
+\node[box, text width=4.2cm] (shared) at (6.0,-0.1) {Same model, shared weights\\{\scriptsize one batch: 8 clean + 8 corrupted}};
+\node[box, text width=5.6cm] (ce) at (12.2,0.55) {Labels: $\mathrm{CE}(r)+\mathrm{CE}(\tilde r)$, plus $\mathcal{L}_\text{review}$\\{\scriptsize (+\,$\mu\mathcal{L}_\text{gate}$ in the post hoc v2 study)}};
+\node[new, text width=5.6cm] (kl) at (12.2,-0.85) {\textbf{Consistency}: $\lambda\,\cdot$ symmetric KL\\on matched words};
+\draw[->] (clean.east) -- ++(0.6,0) |- ([yshift=0.2cm]shared.west);
+\draw[->] (corr.east) -- ++(0.6,0) |- ([yshift=-0.2cm]shared.west);
+\draw[->] (shared.east) -- ++(0.5,0) |- (ce.west);
+\draw[->] (shared.east) -- ++(0.5,0) |- (kl.west);
+\node[lbl, anchor=west] (tlabel) at (-0.35,1.65) {\textbf{Training only} (test time: one pass, no corrupted copy)};
+\end{scope}
+\begin{scope}[on background layer]
+\node[draw=gray!50, dashed, rounded corners, fit=(tlabel)(clean)(corr)(shared)(ce)(kl), inner sep=7pt] {};
+\end{scope}
+\end{tikzpicture}}
+\caption{Proposed model. \textbf{Top:} inference. The reliability gate scales only the text embedding; layout and image inputs are not gated. The review head reads detached features, so it cannot change the tagger. \textbf{Bottom:} training. Each receipt is seen clean and corrupted; the consistency loss ties the two predictions on matched words. Red boxes are our additions; dashed arrows carry detached (stop-gradient) inputs.}
+\label{fig:arch}
+\end{figure}
+
+Figure~\ref{fig:arch} shows the model. We start from pretrained LayoutLMv3-base and fine-tune it as a token classifier, the standard recipe for CORD. We change three things, each motivated by a specific way OCR fails.
+
+\textbf{Reliability gate.} A misread word is still a valid-looking token: ``3.2O'' embeds like a number. We let the model turn down the text of words it should not trust, while keeping their position and appearance. A small MLP maps $x_i=[c_i,q_i]$ to $g_i\in(0,1)$ and multiplies the word's token embeddings: $e_i' = g_i\,E(w_i)$. The 2-D layout embedding and the image patches are not gated, so the model can still infer that a box in the price column holds a price. The MLP has $4\!\to\!16\!\to\!1$ units (97 parameters). Its last layer is zero-initialized with bias 3, so $g\approx0.95$ at the start and the pretrained behavior is kept. Position ids are recomputed from the token ids exactly as LayoutLMv3 does, so passing \texttt{inputs\_embeds} changes nothing else. The gate runs in fp32: under bf16, values near 1 round to the same number and $g$ stopped learning.
+
+\emph{Why a gate?} Adding projected confidence to the embedding (B3) must learn to cancel a word's text through an additive term, and masking low-confidence words (B4) throws away correct words. A multiplicative gate sits between the two: $g=1$ keeps the text, $g\to0$ removes it, at a learned per-word rate.
+
+\textbf{Consistency loss.} Training on corrupted copies teaches the model the error distribution, but it does not ask for the \emph{same} answer on the two versions of one receipt. Each training receipt $r$ is paired with a Track A corrupted copy $\tilde r$ in the same batch. Both pass through the same weights, and the symmetric KL term in Eq.~\ref{eq:loss} is applied to matched words: words present in both copies whose BIO label is unchanged. Dropped words and words whose tag changed (e.g.\ a B- that became I- because its predecessor was dropped) are excluded. The corruption generator records each output word's source index, so the pairing survives drops and reordering. The loss is computed on the first sub-token of each word with fixed tensor shapes. It adds no parameters and no inference cost.
+
+\textbf{Review head.} A field needs human checking when its value is wrong, whether because of a wrong label \emph{or} misread text. A two-layer MLP (256 hidden units) reads the detached final hidden state $\mathrm{sg}(h_i)$, the gate features $x_i$, and the classifier's max probability and entropy. It is trained with binary cross-entropy against ``this word's extracted value is wrong''. A field's score is the maximum over its words. Because its inputs are detached, the head cannot change the tagger, so its quality can be compared across variants. It is trained in every variant.
+
+\textbf{Variants.} Table~\ref{tab:variants} lists the models. B2--Full share the same corruption sampler, the same 16 sequences per optimizer step, and one tuned knob each. B1 sees 16 clean sequences per step. A1 and A2 isolate the gate and the consistency loss, and Full combines them.
+
+\begin{table}[h]
+\centering\small
+\caption{Models compared. Every augmented variant sees each receipt as a clean and a corrupted copy.}
+\label{tab:variants}
+\begin{tabular}{llll}
+\toprule
+ID & Training data & Addition & Tuned knob (chosen) \\
+\midrule
+B1 & clean only & -- & -- \\
+B2 & clean + corrupted & -- & -- \\
+B3 & clean + corrupted & $x_i$ projected and added to the word embedding & projection lr ($3\!\times\!10^{-3}$) \\
+B4 & clean + corrupted & words with $c_i<\tau$ replaced by \texttt{<mask>} & $\tau$ (0.3) \\
+A1 & clean + corrupted & reliability gate & gate lr ($3\!\times\!10^{-3}$) \\
+A2 & clean + corrupted & consistency loss & $\lambda$ (1.0) \\
+Full & clean + corrupted & gate + consistency & as A1, A2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%==============================================================
+\section{Data and Experimental Setup}
+%==============================================================
+\textbf{Dataset and splits.} CORD-v2~\cite{park2019cord}: 1{,}000 Indonesian receipt photos with word-level boxes and 30 field types, in the official 800/100/100 train/validation/test split. Every corrupted version stays in its source receipt's split. The model is selected on validation only, and the test set is used once per run.
+
+\textbf{Preprocessing.} Boxes are scaled to 0--1000 and words sorted into reading order; images are resized to $224\times224$ (196 patches); text is padded to 128 tokens (95\% of receipts fit; longer ones are chunked at test time, so every word is scored). We use word-level boxes, since real OCR gives no gold line segments, which is why our clean F1 (94--95) is below LayoutLMv3's 96.56 with segment-level boxes.
+
+\textbf{Track A: controlled errors.} Three error types at three severities (low/medium/high): \emph{character swaps} give 10/25/45\% of words one or two edits, 70\% of them typical OCR confusions (0$\leftrightarrow$O, 1$\leftrightarrow$l, 5$\leftrightarrow$S, m$\to$rn); \emph{missing words} remove 5/12/25\% of words; \emph{shifted boxes} jitter 15/30/50\% of boxes by 0.3/0.6/1.0 box heights and swap neighboring words in reading order. Training applies \emph{one} type per receipt at a random severity. The test adds two \emph{unseen combinations}: all three types at once at medium and at high severity. Confidences for Track A are \emph{sampled from real Tesseract confidences}, from separate pools for correctly read words (mean 0.82) and misread words (mean 0.46), built on the training split. This removes the shortcut a synthetic ``low confidence = corrupted'' rule would give.
+
+\textbf{Track B: real OCR.} Each test photo is degraded at four levels by blur, rotation, contrast loss, Gaussian noise, downsampling and JPEG compression. For example, \emph{high} uses blur $\sigma=1.4$, rotation 3.5$^\circ$, contrast 0.65, noise 10, scale 0.7 and JPEG quality 30. The degraded photo is then read by Tesseract 5.5 (\texttt{--oem 1 --psm 6}). OCR words are aligned to CORD's labels by box overlap, after the same rotation is applied to the reference boxes. CORD only annotates the menu and total regions, so OCR words outside every annotated line (store name, address, footer) are dropped. The alignment audit (Appendix, Table~\ref{tab:audit}) shows that Tesseract reads only 38.5\% of reference words exactly on clean photos and 16.6\% at \emph{high}; docTR reads 88.2\% and 54.7\%. Track B is never used for training. Its training-split OCR only provides the confidence pools above.
+
+
+\textbf{Training.} AdamW with learning rate $5\!\times\!10^{-5}$ for the backbone, 1{,}000 steps of 16 sequences (about 20 epochs of CORD-train), warmup and linear decay, bf16 (full settings in Appendix~\ref{app:hyper}). The checkpoint with the best mean validation F1 on A clean, A combo-medium and B medium (checked every 200 steps) is kept. Each knob is tuned over three values on validation (Appendix~\ref{app:hyper}); every variant is then trained with seeds 0, 1 and 2.
+
+\textbf{Compute and tools.} PyTorch~\cite{paszke2019pytorch} and Transformers~\cite{wolf2020transformers}; all reported runs on NVIDIA A100 GPUs of the TAMU HPRC Grace cluster (about 1.8 minutes per run); demo in Gradio~\cite{abid2019gradio}.
+
+\textbf{External comparison systems.} (1) Donut~\cite{kim2022donut}, the public checkpoint fine-tuned on CORD-v2 (\texttt{donut-base-finetuned-cord-v2}, 201M parameters). (2) Qwen2.5-VL-7B-Instruct~\cite{bai2025qwen25vl}, zero-shot with CORD's JSON schema and one formatting example (prompt in Appendix~\ref{app:prompt}). (3) Our seed-0 checkpoints on words from docTR~\cite{doctr2021} (DBNet~\cite{liao2020dbnet} detector + CRNN~\cite{shi2017crnn} recognizer), a strong open-source OCR engine that stands in for commercial OCR. No model was retrained for this comparison.
+
+%==============================================================
+\section{Evaluation and Results}
+%==============================================================
+\textbf{Metrics.} \emph{Entity F1} (exact field type and word span, against gold or aligned tags) measures the tagger. \emph{Field-value F1} (exact type and text against clean CORD values) is end to end: a correctly labelled but misread field counts as wrong. Robustness is entity F1 per error type and severity, the clean-to-corrupted drop, unseen combinations and Track B. Review quality is measured with risk--coverage curves and their area (AURC).
+We report mean $\pm$ standard deviation over three seeds. Because seeds share data order and initialization across variants, we also give \emph{paired} differences with the number of seeds in which the sign holds, and paired bootstrap 95\% intervals over the 100 test receipts, which measure how much a difference could change with a different test sample.
+
+\subsection{Main results}
+\begin{table}[t]
+\centering\small
+\caption{Entity F1 on the test split (mean $\pm$ std over 3 seeds). Track A avg: the nine single-type suites. Unseen: mean of the two all-type combinations. Drop: clean minus Track A avg. Best of the seven main variants in bold. v2 rows are a post hoc follow-up (Section~\ref{sec:gate}).}
+\label{tab:main}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lcccccc}
+\toprule
+Model & Clean & Track A avg & Drop $\downarrow$ & Unseen combos & Combo high & Track B avg \\
+\midrule
+B1 clean       & \pmstd{94.02}{0.23} & \pmstd{88.34}{0.39} & \pmstd{5.67}{0.36} & \pmstd{70.96}{0.85} & 63.43 & \pmstd{52.95}{0.94}\\
+B2 aug         & \pmstd{94.65}{0.32} & \pmstd{\textbf{91.93}}{0.05} & \pmstd{2.72}{0.28} & \pmstd{81.49}{0.53} & 75.49 & \pmstd{54.23}{0.29}\\
+B3 conf-feature& \pmstd{94.22}{0.64} & \pmstd{91.75}{0.49} & \pmstd{\textbf{2.47}}{0.23} & \pmstd{81.19}{0.54} & 75.19 & \pmstd{54.57}{0.43}\\
+B4 conf-mask   & \pmstd{94.54}{0.30} & \pmstd{91.53}{0.39} & \pmstd{3.01}{0.34} & \pmstd{79.26}{0.32} & 72.53 & \pmstd{52.14}{1.90}\\
+A1 gate        & \pmstd{\textbf{94.86}}{0.21} & \pmstd{\textbf{91.93}}{0.20} & \pmstd{2.94}{0.31} & \pmstd{82.09}{0.42} & 75.86 & \pmstd{54.47}{0.21}\\
+A2 consistency & \pmstd{94.46}{0.21} & \pmstd{91.89}{0.30} & \pmstd{2.58}{0.18} & \pmstd{82.37}{0.80} & 76.97 & \pmstd{\textbf{55.74}}{0.98}\\
+Full           & \pmstd{94.53}{0.37} & \pmstd{91.78}{0.15} & \pmstd{2.75}{0.23} & \pmstd{\textbf{82.69}}{0.54} & \textbf{77.58} & \pmstd{54.77}{0.09}\\
+\midrule
+A1-v2 (post hoc) & \pmstd{94.55}{0.55} & \pmstd{91.72}{0.25} & \pmstd{2.84}{0.61} & \pmstd{81.32}{0.57} & 75.44 & \pmstd{53.60}{0.42}\\
+Full-v2 (post hoc)& \pmstd{94.49}{0.24} & \pmstd{92.04}{0.12} & \pmstd{2.46}{0.31} & \pmstd{82.73}{0.28} & 77.08 & \pmstd{55.00}{1.24}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\small
+\caption{Paired differences in entity F1. \textbf{(a)} Mean over the 3 seeds; in brackets, seeds out of 3 where the difference is positive. \textbf{(b)} Seed-0 checkpoints, paired bootstrap over the 100 test receipts (10{,}000 resamples, same resample for both models): difference and 95\% interval. Intervals that exclude zero are in bold. Only the seed-0 checkpoints of B1, B2, A2, Full and Full-v2 were available for (b); recomputed scores match the stored ones within 0.3 F1.}
+\label{tab:paired}
+\footnotesize\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{lccccc}
+\toprule
+\multicolumn{6}{l}{\textit{(a) Three seeds}}\\
+Comparison & Clean & Track A avg & Unseen combos & Combo high & Track B avg\\
+\midrule
+B2 $-$ B1 (augmentation)  & +0.63 (3) & +3.59 (3) & +10.54 (3) & +12.06 (3) & +1.28 (3)\\
+A1 $-$ B2 (gate)          & +0.21 (2) & $-$0.01 (1) & +0.59 (2) & +0.36 (3) & +0.24 (3)\\
+A2 $-$ B2 (consistency)   & $-$0.19 (1) & $-$0.04 (2) & +0.88 (2) & +1.48 (3) & +1.50 (3)\\
+Full $-$ B2               & $-$0.12 (1) & $-$0.15 (0) & +1.19 (3) & +2.09 (3) & +0.54 (3)\\
+A1 $-$ B3 (gate vs.\ feature) & +0.64 (2) & +0.18 (2) & +0.90 (3) & +0.67 (3) & $-$0.09 (1)\\
+A1 $-$ B4 (gate vs.\ mask)    & +0.32 (2) & +0.40 (3) & +2.83 (3) & +3.33 (3) & +2.33 (3)\\
+Full $-$ A2 (gate on top)     & +0.07 (2) & $-$0.11 (1) & +0.32 (2) & +0.61 (3) & $-$0.97 (0)\\
+\midrule
+\multicolumn{6}{l}{\textit{(b) Seed 0, bootstrap over test receipts}}\\
+B2 $-$ B1 & +0.2 {\scriptsize[$-$1.0, 1.4]} & \textbf{+3.1} {\scriptsize[2.1, 4.1]} & \textbf{+10.2} {\scriptsize[8.4, 12.0]} & \textbf{+11.1} {\scriptsize[8.3, 13.8]} & \textbf{+2.0} {\scriptsize[0.8, 3.4]}\\
+A2 $-$ B2 & $-$0.2 {\scriptsize[$-$1.4, 1.0]} & $-$0.4 {\scriptsize[$-$1.0, 0.3]} & $-$0.5 {\scriptsize[$-$1.9, 0.9]} & +0.3 {\scriptsize[$-$1.7, 2.5]} & +1.5 {\scriptsize[$-$0.7, 2.8]}\\
+Full $-$ B2 & +0.5 {\scriptsize[$-$0.7, 1.8]} & 0.0 {\scriptsize[$-$0.6, 0.6]} & +0.3 {\scriptsize[$-$0.9, 1.6]} & +1.4 {\scriptsize[$-$0.5, 3.3]} & +0.7 {\scriptsize[$-$0.2, 1.5]}\\
+Full $-$ A2 & +0.7 {\scriptsize[$-$0.3, 1.8]} & +0.3 {\scriptsize[$-$0.5, 1.1]} & +0.8 {\scriptsize[$-$0.3, 1.9]} & +1.1 {\scriptsize[$-$0.8, 3.0]} & $-$0.8 {\scriptsize[$-$2.5, 1.6]}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig_f1_by_severity.png}
+\caption{Entity F1 by error type and severity (mean $\pm$ std over seeds). Clean-only training (B1, grey) collapses under shifted boxes; all corruption-trained variants stay close together. Track B (right) is far below Track A because Tesseract misreads most words.}
+\label{fig:severity}
+\end{figure}
+
+Table~\ref{tab:main} gives the main results and Table~\ref{tab:paired} the paired differences and bootstrap intervals. Figure~\ref{fig:severity} breaks Track A down by type and severity.
+
+\textbf{Corruption-aware training is the dominant effect.} B2 gains +10.5 F1 over B1 on unseen combinations and +12.1 at combo-high, in every seed, and halves the clean-to-corrupted drop (5.67 to 2.72). It also slightly \emph{raises} clean F1 (+0.63). Shifted boxes and reading order hurt B1 most (77.6 at high, against 86.0 for B2). Layout is what a model trained on clean receipts relies on most, and what OCR errors break.
+
+\textbf{Our additions help most where errors are hardest.} On single error types, all augmented variants are within about 0.4 F1 of each other: the training distribution is already covered. On error combinations never seen in training, Full beats B2 by +1.19 (3/3 seeds) and by +2.09 at combo-high (3/3). On real OCR it beats B2 by +0.54 (3/3). The consistency loss alone (A2) is the best main variant on Track B (+1.50 over B2, 3/3) and adds the most at combo-high. Adding the gate on top of consistency helps the unseen combinations (+0.61 at combo-high, 3/3) but costs about 1 F1 on Track B (0/3 seeds). So no single variant wins everywhere: Full is best on synthetic combinations, and A2 on real OCR. These gains repeat across seeds but are small next to test-set uncertainty: on seed 0, every bootstrap interval for our additions includes zero (e.g.\ Full $-$ B2: +1.4 [$-$0.5, 3.3] at combo-high, +0.7 [$-$0.2, 1.5] on Track B). Only the augmentation effect is clearly significant (+10.2 [8.4, 12.0] on unseen combinations). We therefore read our additions' gains as consistent but not yet statistically established.
+
+\textbf{Learned gating beats fixed masking, and roughly ties the confidence feature.} A1 beats B4 everywhere (+2.83 unseen, +2.33 Track B, 3/3). Masking throws away every word below the threshold, including correct ones, and does nothing for confident misreads; the learned gate can weigh confidence against image quality and context. A1 beats B3 on unseen combinations (+0.90, 3/3) but ties it on Track B ($-$0.09).
+
+\textbf{Real OCR remains the hardest condition.} Every model's worst condition is Track B high, at 40--44 F1. Even clean photos give only 55--59, because Tesseract misses a third of the reference words and misreads most of the rest (Table~\ref{tab:audit}). A tagger cannot recover a word the OCR never returned.
+
+\textbf{End-to-end values are capped by the OCR text.} Field-value F1 is nearly identical across variants (e.g.\ 35.0--35.6 for char-high, 12.4--12.8 for Track B high; Appendix~\ref{app:extra}). A tagger can label ``3.2O'' as a price, but cannot turn it into ``3.20''. Robust tagging is necessary but not sufficient for correct values. Section~\ref{sec:industry} quantifies this with a better OCR engine.
+
+\begin{table}[t]
+\centering\small
+\caption{Hypotheses from the mid-project plan and outcomes.}
+\label{tab:hyp}
+\begin{tabular}{p{0.26\linewidth}p{0.53\linewidth}l}
+\toprule
+Hypothesis & Evidence & Outcome\\
+\midrule
+H1 Clean accuracy holds (Full within $\sim$1 F1 of B2) & 94.53 vs.\ 94.65 ($-$0.12) & \ok\\
+H2 Smaller drop under errors, most at high severity & Average drop equal (2.75 vs.\ 2.72), but +2.09 at combo-high and +1.19 on unseen combos (3/3 seeds); +0.54 on Track B. Bootstrap intervals include zero & \partly\\
+H3 Learned gate beats confidence feature (B3) and masking (B4) & Beats B4 clearly; beats B3 on unseen combos (+0.90), ties on Track B & \partly\\
+H4 Review score lets fewer wrong fields through than a confidence threshold & Lower AURC (28.2 vs.\ 34.8); equal error at 80\% coverage; classifier max-probability is better still & \partly\\
+H5 Low cost ($<$1\% params, one pass) & 97 parameters (0.0001\%), latency unchanged & \ok\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What the gate learns, and a post hoc fix}\label{sec:gate}
+
+The gate in A1 and Full ranks real OCR errors about as well as raw confidence does (AUROC 0.86--0.89 vs.\ 0.88--0.89), but its values barely move: mean $g$ is 0.99 for misread words and 1.00 for correct ones. Two design choices explain this. First, the label loss alone gives little reason to down-weight a word that is still partly informative. Second, Track A corrupts text and boxes but not pixels, so during training the gate's image-quality inputs are identical for correct and corrupted words; only the confidence input carries a signal, which is why $g$ ranks errors no better than confidence. Training on degraded photos with real OCR would give the quality inputs something to learn from.
+
+After the main study, we therefore tried two changes, selected on validation only and labelled post hoc: interpolation toward a learned ``unknown'' embedding instead of scaling, and direct supervision of $g$ ($\mathcal{L}_\text{gate}$: BCE with target 1 for correctly read words and 0 for words Track A corrupted, weight $\mu$). Validation selected scaling with $\mu=0.1$. The supervised gate now separates misread words ($g\approx0.86$) from correct ones ($g\approx0.96$) on real OCR (Appendix, Figure~\ref{fig:gate}). Accuracy barely changes: Full-v2 vs.\ Full is +0.26 on Track A average (3/3 seeds), +0.04 on unseen combinations and +0.24 on Track B. A1-v2, the supervised gate without the consistency loss, is \emph{worse} than A1 on clean, Track A, unseen and Track B in all seeds. Down-weighting text helps only when the consistency objective forces the model to fall back on layout and image cues.
+
+\subsection{Review score}\label{sec:review}
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.47\linewidth}\vspace{0pt}
+\includegraphics[width=\linewidth]{fig_risk_coverage.png}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.5\linewidth}\vspace{0.4em}
+\small
+\begin{tabular}{lccc}
+\toprule
+Scorer & AURC$\downarrow$ & Err@80$\downarrow$ & Err@90$\downarrow$\\
+\midrule
+Review head & \textbf{28.2} & 40.7 & 44.5\\
+OCR confidence & 34.8 & 40.5 & 44.6\\
+Max-prob & 29.4 & \textbf{38.7} & \textbf{43.8}\\
+\bottomrule
+\end{tabular}\\[0.6em]
+\captionof{figure}{Selective review for Full on all corrupted suites (fields pooled, 3 seeds in the table, seed 0 in the plot). Coverage = fraction of fields accepted without review; risk = error rate among accepted fields. Base error: 49\%.}
+\label{fig:review}
+\end{minipage}
+\end{figure}
+
+Figure~\ref{fig:review} compares three ways to decide which fields to send for review. The review head is far better than OCR confidence at low coverage. In seed 0, among the 20\% of fields it trusts most, about 10\% are wrong, against about 32\% for the confidence threshold, so it finds a set of reliable fields much more precisely. Its AURC is the lowest (28.2). At the operating points a business would use (80--90\% coverage), however, it is no better than the confidence threshold, and the classifier's own max probability lets about 2 points fewer wrong fields through. The reason is that most remaining errors at high coverage are misread values that the tagger labels with confidence, and nothing in the head's input reveals a misread digit when the OCR is also confident about it. Full-v2 gives the same picture (AURC 28.3).
+
+\subsection{Comparison with industry-standard systems}\label{sec:industry}
+\begin{table}[t]
+\centering\small
+\caption{End-to-end field-value F1 against CORD's official values on the 100 test photos at four degradation levels (our models: seed 0). Ceiling: gold tags on the same OCR words with the same key-word stripping. Latency per receipt, batch 1.}
+\label{tab:industry}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrccccc|c}
+\toprule
+System & Params & Clean & Low & Medium & High & Avg & Gold text\\
+\midrule
+Donut (OCR-free, CORD fine-tuned)      & 201M & \textbf{83.4} & \textbf{82.5} & \textbf{75.6} & \textbf{64.6} & \textbf{76.5} & --\\
+Qwen2.5-VL-7B (zero-shot)        & 8.3B & 45.1 & 42.7 & 40.7 & 31.9 & 40.1 & --\\
+\midrule
+Ours B1 + docTR                  & 126M & 78.1 & 75.6 & 63.9 & 50.0 & 66.9 & 87.4\\
+Ours Full + docTR                & 126M & 78.0 & 75.5 & 64.5 & 50.3 & 67.1 & 87.9\\
+Ours Full-v2 + docTR             & 126M & 77.9 & 75.8 & 64.7 & 51.1 & 67.4 & 87.7\\
+\quad Ceiling on docTR words     & --   & 81.3 & 78.5 & 68.0 & 55.5 & 70.9 & 91.0\\
+\midrule
+Ours Full + Tesseract            & 126M & 29.3 & 32.8 & 27.8 & 13.8 & 25.9 & 87.9\\
+\quad Ceiling on Tesseract words & --   & 34.9 & 37.8 & 31.0 & 16.2 & 30.0 & 91.0\\
+\bottomrule
+\end{tabular}\\[0.3em]
+\footnotesize Latency (A100): Donut 0.39\,s (1.5 GB); Qwen2.5-VL-7B 10.3\,s (16.3 GB); our tagger 14\,ms plus OCR (Tesseract 0.28\,s on CPU).
+\end{table}
+
+
+To place the project in context, we ran established systems on the same degraded test photos and scored them with the same code (Table~\ref{tab:industry}; plot in Appendix, Figure~\ref{fig:industry}). CORD's word labels include key words (``TOTAL 91000'') while its official parse holds values only (``91000''). We therefore strip key words from our predicted fields using a vocabulary of 103 tokens learned from the training split only. The ceiling rows apply the same stripping to gold tags, and show the best this post-processing allows on each engine's words.
+
+\textbf{Donut is the strongest system end to end.} It scores 83.4 on clean photos, close to its published 84.1~\cite{kim2022donut}, and degrades most gracefully (64.6 at high).
+
+\textbf{OCR quality, not the tagger, is the bottleneck.} With Tesseract our pipeline reaches only 26 F1 on average, because Tesseract caps it at 30. Replacing Tesseract with docTR, with no retraining, raises the clean-photo score from 29 to 78, within 3.4 points of its ceiling of 81.3 and 5.5 points of Donut. On gold OCR text our tagger scores 87.7, above Donut's clean-photo score. The same tagger, then, is competitive when it is given reliable text.
+
+\textbf{Robustness training helps on better OCR too.} On docTR words at high degradation, entity F1 rises from 74.4 (B1) to 78.8 (Full-v2; bootstrap interval of the difference [2.4, 6.6]), most of it from augmentation (B2 $-$ B1: +4.0 [1.6, 6.7]), and field-value F1 from 50.0 to 51.1. The gain in values is small for the reason given above: misread text stays misread.
+
+\textbf{Zero-shot VLMs are not yet competitive here.} Qwen2.5-VL-7B scores 32--45 F1 with 66$\times$ our tagger's parameters and 26$\times$ Donut's latency; lenient matching (case, spacing, separators) raises it only to 43.5, so the gap is not just formatting.
+
+\textbf{Efficiency.} The gate adds 97 parameters (0.0001\% of the model). Every variant runs in 13--15\,ms per receipt on an A100, against 275\,ms for Tesseract on CPU, so OCR dominates the cost. A training run takes about 1.8 minutes (peak 6.8 GB); the consistency loss adds about 3\% training time and nothing at inference.
+
+%==============================================================
+\section{Discussion and Limitations}
+%==============================================================
+\textbf{What worked.} Training on corrupted copies is cheap and gives most of the robustness. On top of it, the consistency loss is the most useful addition: it is free at inference, never hurts clean accuracy by more than 0.2 F1, and gives gains on real OCR and on unseen error combinations that hold in all three seeds, although they are within test-set uncertainty. The benchmark design also worked: sampling confidences from real OCR pools and holding out error combinations exposed differences that single-type suites hide.
+
+\textbf{What did not.} The gate, the project's central idea, contributed little accuracy. Without supervision it stays near 1. With supervision it becomes an interpretable reliability signal, but accuracy does not move, and it even hurts without the consistency loss. One reading is that LayoutLMv3's self-attention can already discount implausible tokens from context, which leaves little for an input-side gate to add. The review head ranks fields well at low coverage but does not beat the classifier's max probability at practical coverage. Neither is the clear advance we hypothesized.
+
+\textbf{The largest effect was outside the model.} The end-to-end comparison shows that OCR engine choice moves field-value F1 by about 50 points, while model variants move it by about 1. An honest summary for a practitioner is: use a strong OCR engine first, then a corruption-trained tagger. Our pipeline still trails Donut by about 5 points on clean photos and 13 at high degradation. It keeps what an OCR-free model lacks: it can be paired with any OCR engine, and it gives per-word confidence and review scores.
+
+\textbf{Limitations.}
+\begin{itemize}
+\item \emph{Scale.} The test split has only 100 receipts. The bootstrap shows that only the augmentation effect is clearly significant; the 0.5--2 F1 gains of our additions are consistent across seeds but not significant on one seed. Bootstrap intervals for all seeds, and for A1, B3 and B4, would need the checkpoints stored on the cluster; cross-validation over all 1{,}000 receipts would narrow the intervals further.
+\item \emph{Track B labels.} Gold tags for real OCR come from box alignment. CORD annotates only menu and total regions, so out-of-scope words are dropped, and alignment errors put a ceiling on Track B entity F1.
+\item \emph{Gate training signal.} The gate's image-quality inputs never vary between correct and corrupted words in training (Section~\ref{sec:gate}), and the selected gate learning rate was the largest value in its grid. A fairer test of the gate would train on real OCR from degraded photos and widen the grid; we did not have time to run it.
+\item \emph{Data.} Our photo degradations approximate, but do not replace, real faded or crumpled receipts; the confidence pools come from one engine (Tesseract); and CORD holds Indonesian receipts in one schema (we did not test SROIE or other documents).
+\item \emph{Industry comparison.} Our model was trained on Tesseract-style confidences and evaluated on docTR without retraining. Qwen was prompted, not fine-tuned. Only seed 0 of our models was rescored.
+\end{itemize}
+
+\textbf{Deviations from the plan.} Batch 16 instead of 64 (laptop memory during development, kept on the A100 for comparability); word-level instead of segment-level boxes (real OCR has none); a review target that also counts misread text; and the gate-v2 study and industry comparison, added after the main runs and labelled as such.
+
+%==============================================================
+\section{Conclusion and Future Work}
+%==============================================================
+We asked whether a receipt extractor can stay accurate when OCR is wrong. On our Corrupted-CORD benchmark, corruption-aware training removes half of LayoutLMv3's accuracy drop. A consistency loss and a 97-parameter reliability gate add a further 1--2 F1 on the hardest unseen error combinations and on real OCR, consistently across seeds though not yet significantly, without hurting clean accuracy or adding inference cost. The gate itself learns little unless it is supervised, and the review head beats an OCR-confidence threshold in ranking but not at practical coverage. Placed beside industry systems, the dominant factor is OCR quality: with docTR our 126M-parameter pipeline comes within 5.5 F1 of Donut on clean photos, and its tagger is stronger than Donut when given reliable text.
+
+\textbf{Future work.} (1) Train with confidences from the OCR engine used at test time (docTR), or with several engines. (2) Correct misread values, for example with a character-level decoder conditioned on the image crop, since tagging cannot fix text. (3) Combine OCR-free and OCR-based predictions, using our review score to decide which to trust per field. (4) Calibrate the review head on a held-out set and evaluate on real low-quality receipt photos and other document types.
+
+%==============================================================
+\begin{thebibliography}{99}\small
+\setlength{\itemsep}{1pt}
+\bibitem{huang2022layoutlmv3} Y.~Huang, T.~Lv, L.~Cui, Y.~Lu, F.~Wei. LayoutLMv3: Pre-training for document AI with unified text and image masking. In \emph{ACM Multimedia}, 2022.
+\bibitem{park2019cord} S.~Park, S.~Shin, B.~Lee, J.~Lee, J.~Surh, M.~Seo, H.~Lee. CORD: A consolidated receipt dataset for post-OCR parsing. In \emph{NeurIPS Workshop on Document Intelligence}, 2019.
+\bibitem{kim2022donut} G.~Kim, T.~Hong, M.~Yim, J.~Nam, J.~Park, J.~Yim, W.~Hwang, S.~Yun, D.~Han, S.~Park. OCR-free document understanding transformer. In \emph{ECCV}, 2022.
+\bibitem{bai2025qwen25vl} S.~Bai et al. Qwen2.5-VL technical report. \emph{arXiv:2502.13923}, 2025.
+\bibitem{doctr2021} Mindee. docTR: Document text recognition. \url{https://github.com/mindee/doctr}, 2021.
+\bibitem{smith2007tesseract} R.~Smith. An overview of the Tesseract OCR engine. In \emph{ICDAR}, 2007.
+\bibitem{xu2020layoutlm} Y.~Xu, M.~Li, L.~Cui, S.~Huang, F.~Wei, M.~Zhou. LayoutLM: Pre-training of text and layout for document image understanding. In \emph{KDD}, 2020.
+\bibitem{xu2021layoutlmv2} Y.~Xu et al. LayoutLMv2: Multi-modal pre-training for visually-rich document understanding. In \emph{ACL}, 2021.
+\bibitem{appalaraju2021docformer} S.~Appalaraju, B.~Jasani, B.~U.~Kota, Y.~Xie, R.~Manmatha. DocFormer: End-to-end transformer for document understanding. In \emph{ICCV}, 2021.
+\bibitem{hong2022bros} T.~Hong, D.~Kim, M.~Ji, W.~Hwang, D.~Nam, S.~Park. BROS: A pre-trained language model focusing on text and layout for better key information extraction from documents. In \emph{AAAI}, 2022.
+\bibitem{wang2022lilt} J.~Wang, L.~Jin, K.~Ding. LiLT: A simple yet effective language-independent layout transformer for structured document understanding. In \emph{ACL}, 2022.
+\bibitem{vanstrien2020ocr} D.~van Strien, K.~Beelen, M.~C.~Ardanuy, K.~Hosseini, B.~McGillivray, G.~Colavizza. Assessing the impact of OCR quality on downstream NLP tasks. In \emph{ICAART}, 2020.
+\bibitem{namysl2020nat} M.~Namysl, S.~Behnke, J.~K\"ohler. NAT: Noise-aware training for robust neural sequence labeling. In \emph{ACL}, 2020.
+\bibitem{zheng2016stability} S.~Zheng, Y.~Song, T.~Leung, I.~Goodfellow. Improving the robustness of deep neural networks via stability training. In \emph{CVPR}, 2016.
+\bibitem{hendrycks2020augmix} D.~Hendrycks, N.~Mu, E.~D.~Cubuk, B.~Zoph, J.~Gilmer, B.~Lakshminarayanan. AugMix: A simple data processing method to improve robustness and uncertainty. In \emph{ICLR}, 2020.
+\bibitem{hendrycks2017baseline} D.~Hendrycks, K.~Gimpel. A baseline for detecting misclassified and out-of-distribution examples in neural networks. In \emph{ICLR}, 2017.
+\bibitem{geifman2017selective} Y.~Geifman, R.~El-Yaniv. Selective classification for deep neural networks. In \emph{NeurIPS}, 2017.
+\bibitem{liao2020dbnet} M.~Liao, Z.~Wan, C.~Yao, K.~Chen, X.~Bai. Real-time scene text detection with differentiable binarization. In \emph{AAAI}, 2020.
+\bibitem{shi2017crnn} B.~Shi, X.~Bai, C.~Yao. An end-to-end trainable neural network for image-based sequence recognition and its application to scene text recognition. \emph{IEEE TPAMI}, 39(11), 2017.
+\bibitem{paszke2019pytorch} A.~Paszke et al. PyTorch: An imperative style, high-performance deep learning library. In \emph{NeurIPS}, 2019.
+\bibitem{wolf2020transformers} T.~Wolf et al. Transformers: State-of-the-art natural language processing. In \emph{EMNLP: System Demonstrations}, 2020.
+\bibitem{abid2019gradio} A.~Abid, A.~Abdalla, A.~Abid, D.~Khan, A.~Alfozan, J.~Zou. Gradio: Hassle-free sharing and testing of ML models in the wild. \emph{arXiv:1906.02569}, 2019.
+\end{thebibliography}
+
+%==============================================================
+\clearpage
+\appendix
+\section{Additional Results}\label{app:extra}
+
+\begin{table}[H]
+\centering\small
+\caption{Entity F1 per test suite (mean over 3 seeds).}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc|cc}
+\toprule
+Suite & B1 & B2 & B3 & B4 & A1 & A2 & Full & A1-v2 & Full-v2\\
+\midrule
+A clean & 94.02 & 94.65 & 94.22 & 94.54 & 94.86 & 94.46 & 94.53 & 94.55 & 94.49\\
+A char low & 92.98 & 93.79 & 93.48 & 93.20 & 93.82 & 93.92 & 93.92 & 93.98 & 94.14\\
+A char medium & 92.05 & 93.82 & 93.82 & 92.92 & 93.78 & 93.77 & 93.89 & 93.51 & 93.95\\
+A char high & 88.05 & 92.03 & 91.67 & 90.99 & 91.97 & 92.46 & 92.22 & 91.57 & 92.47\\
+A drop low & 92.60 & 93.92 & 93.37 & 93.66 & 93.84 & 93.79 & 94.00 & 93.05 & 93.89\\
+A drop medium & 91.79 & 93.22 & 93.56 & 93.53 & 93.62 & 93.09 & 93.07 & 93.27 & 93.08\\
+A drop high & 87.13 & 90.89 & 90.69 & 90.01 & 90.37 & 91.04 & 90.64 & 90.14 & 90.93\\
+A shift low & 88.97 & 92.84 & 92.45 & 92.45 & 92.83 & 92.55 & 92.61 & 92.58 & 92.66\\
+A shift medium & 83.98 & 90.93 & 90.45 & 91.23 & 90.63 & 90.04 & 89.99 & 91.04 & 90.99\\
+A shift high & 77.56 & 85.96 & 86.27 & 85.79 & 86.48 & 86.34 & 85.67 & 86.30 & 86.24\\
+A combo medium & 78.48 & 87.49 & 87.18 & 85.99 & 88.32 & 87.77 & 87.80 & 87.21 & 88.37\\
+A combo high & 63.43 & 75.49 & 75.19 & 72.53 & 75.86 & 76.97 & 77.58 & 75.44 & 77.08\\
+B clean & 55.30 & 56.14 & 57.76 & 54.40 & 56.69 & 58.72 & 56.97 & 54.17 & 57.25\\
+B low & 60.62 & 60.35 & 61.39 & 58.40 & 60.93 & 62.36 & 61.35 & 60.54 & 61.50\\
+B medium & 55.72 & 57.25 & 56.94 & 55.82 & 57.86 & 58.17 & 57.21 & 56.37 & 58.17\\
+B high & 40.16 & 43.19 & 42.18 & 39.93 & 42.42 & 43.69 & 43.55 & 43.33 & 43.09\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Field-value F1 (exact match against clean CORD values, key words included) per test suite (mean over 3 seeds). Differences between variants are small because misread text cannot be repaired by tagging.}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccccccc|cc}
+\toprule
+Suite & B1 & B2 & B3 & B4 & A1 & A2 & Full & A1-v2 & Full-v2\\
+\midrule
+A clean & 92.25 & 92.39 & 92.09 & 92.33 & 92.68 & 92.50 & 92.35 & 92.36 & 92.43\\
+A char high & 35.02 & 35.63 & 35.40 & 35.45 & 35.47 & 35.61 & 35.44 & 35.41 & 35.64\\
+A drop high & 61.85 & 62.16 & 62.18 & 61.93 & 62.15 & 62.61 & 62.67 & 62.04 & 62.47\\
+A shift high & 57.65 & 59.42 & 59.55 & 59.19 & 59.60 & 60.33 & 60.00 & 59.30 & 60.42\\
+A combo high & 20.59 & 21.23 & 21.30 & 20.78 & 21.26 & 21.51 & 21.44 & 21.18 & 21.28\\
+B clean & 28.48 & 27.24 & 28.09 & 26.38 & 27.58 & 28.66 & 27.73 & 26.67 & 28.04\\
+B high & 12.39 & 12.55 & 12.69 & 11.91 & 12.66 & 12.75 & 12.59 & 12.50 & 12.84\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Gate value $g$ on real OCR words (Track B, mean over seeds and levels) and AUROC for detecting misread words.}
+\begin{tabular}{lcccc}
+\toprule
+Model & $g$ (misread) & $g$ (read right) & AUROC of $g$ & AUROC of raw confidence\\
+\midrule
+A1 & 0.99 & 0.99--1.00 & 0.86--0.89 & 0.88--0.89\\
+Full & 0.99 & 1.00 & 0.86--0.89 & 0.88--0.89\\
+A1-v2 (post hoc) & 0.84--0.85 & 0.95--0.96 & 0.86--0.87 & 0.88--0.89\\
+Full-v2 (post hoc) & 0.86--0.87 & 0.95--0.96 & 0.86--0.87 & 0.88--0.89\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering\small
+\caption{Track B alignment audit on the test split (100 receipts per level). Recall: reference words with an aligned OCR word. Exact: reference words whose text was read exactly. docTR is used in Section~\ref{sec:industry}.}
+\label{tab:audit}
+\begin{tabular}{lcccc|cc}
+\toprule
+& \multicolumn{4}{c|}{Tesseract} & \multicolumn{2}{c}{docTR} \\
+Level & In scope & Matched of in-scope & Recall & Exact & Recall & Exact\\
+\midrule
+clean  & 46.6\% & 89.3\% & 65.9\% & 38.5\% & 96.4\% & 88.2\% \\
+low    & 46.0\% & 91.3\% & 63.5\% & 38.8\% & 93.7\% & 84.6\% \\
+medium & 45.9\% & 91.4\% & 56.6\% & 30.3\% & 85.1\% & 73.0\% \\
+high   & 35.7\% & 84.1\% & 43.5\% & 16.6\% & 67.6\% & 54.7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_gate_vs_ocr_errors_v2.png}
+\caption{Gate values (left, Full-v2) and raw Tesseract confidence (right) for correctly read and misread real-OCR words (Track B, seed 0). The supervised gate separates the two groups; the original gate (not shown) sits at 0.99--1.00 for both.}
+\label{fig:gate}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{fig_external_comparison.png}
+\caption{End-to-end comparison on the same test photos. The gap between our two OCR engines (solid vs.\ dashed) is far larger than the gap between our model variants (grey vs.\ pink), or between our docTR pipeline and Donut.}
+\label{fig:industry}
+\end{figure}
+
+\section{Hyperparameters and Tuning}\label{app:hyper}
+\begin{table}[H]
+\centering\small
+\caption{Training settings shared by all variants, and validation scores of the tuning sweep (mean entity F1 of A clean, A combo-medium and B medium; seed 0).}
+\begin{tabular}{ll}
+\toprule
+Setting & Value\\
+\midrule
+Backbone & \texttt{microsoft/layoutlmv3-base} (125.3M) + linear classifier (46.9K)\\
+Optimizer & AdamW, weight decay 0.01, gradient clipping 1.0\\
+Learning rates & backbone $5\!\times\!10^{-5}$; review head $10^{-4}$; gate/projection tuned\\
+Schedule & 1{,}000 steps, 10\% linear warmup, linear decay\\
+Batch & 16 sequences per step (8 receipts $\times$ clean + corrupted for augmented variants)\\
+Sequence & 128 text tokens + 196 image patches; bf16 autocast, gate in fp32\\
+Selection & every 200 steps on validation; best checkpoint tested once\\
+Seeds & 0, 1, 2\\
+\midrule
+$\lambda$ (A2) & 0.5: 77.26 \quad \textbf{1.0: 77.85} \quad 2.0: 77.76\\
+$\tau$ (B4) & \textbf{0.3: 76.73} \quad 0.5: 76.04 \quad 0.7: 74.16\\
+Gate lr (A1) & $3\!\times\!10^{-4}$: 77.46 \quad $10^{-3}$: 77.71 \quad \textbf{$3\!\times\!10^{-3}$: 77.94}\\
+Gate v2 (Full) & scale, $\mu$=0.1: \textbf{77.84}; interp, $\mu$=0.1: 77.81; interp, $\mu$=0: 77.55;\\
+ & interp, $\mu$=1: 77.28; scale, $\mu$=1: 77.21\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Photo degradations (Track B).} low: blur 0.6, rotation 1.0$^\circ$, contrast 0.9, noise 3, JPEG 70. medium: blur 1.0, rotation 2.0$^\circ$, contrast 0.8, noise 6, scale 0.85, JPEG 45. high: blur 1.4, rotation 3.5$^\circ$, contrast 0.65, noise 10, scale 0.7, JPEG 30. Alignment: an OCR word is in scope if at least 30\% of its box lies inside an annotated line, and is matched to the reference word with the largest overlap (intersection over the smaller box) if that overlap is at least 0.4.
+
+\section{Code, Team Contributions and Acknowledgments}
+\textbf{Code and deliverables.} All code, the Corrupted-CORD generator and Track B set, figures and the Gradio demo are in the project repository (\texttt{prepare\_data.py}, \texttt{train.py}, \texttt{run\_experiments.py}, \texttt{analyze.py}, \texttt{bench\_external.py}, \texttt{bootstrap\_ci.py}, \texttt{demo.py}); the README gives the commands to reproduce every table.
+
+\textbf{Team contributions.} Hari Krishna Shivanathri: data (Track A errors, Track B OCR, alignment audit). Pradyumna Yerabati Venkata: model (reliability gate, consistency loss, training pipeline, HPRC runs). Soumyadip Sarkar: evaluation (baselines B3 and B4, metrics, review score, demo). All three wrote the report.
+
+\textbf{Acknowledgments.} Experiments used the Grace cluster of Texas A\&M High Performance Research Computing.
+
+
+\clearpage
+\section{Qwen2.5-VL Prompt}\label{app:prompt}
+The image is followed by this text; \texttt{<SCHEMA>} is CORD's JSON structure (menu items with \texttt{nm}, \texttt{cnt}, \texttt{price}, \ldots; \texttt{sub\_total}; \texttt{total}), and the example is the parse of one training receipt. Decoding is greedy, at most 1{,}024 new tokens, with images resized to 256--1{,}280 visual tokens.
+\begin{quote}\small\ttfamily\raggedright
+Extract the fields of this receipt as JSON using exactly this structure (CORD format): <SCHEMA> Rules: copy every value exactly as printed on the receipt (same spelling, digits and separators, e.g. '75,000'; quantities as printed, e.g. '1 x' or '2'); one menu entry per purchased item; omit keys that do not appear on the receipt; do not compute or invent values; ignore the store name, address, date and footer. Output only the JSON. Example output for a different receipt: <EXAMPLE>
+\end{quote}
+
+\end{document}

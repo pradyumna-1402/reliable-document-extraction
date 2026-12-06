@@ -1,0 +1,4 @@
+Scorer,AURC ↓,Error @80% coverage ↓,Error @90% coverage ↓,Coverage at conf-threshold error ↑
+Review head (ours),28.21 ± 1.11,40.70 ± 0.31,44.53 ± 0.06,79.48 ± 0.61
+Mean OCR confidence,34.82 ± 0.15,40.52 ± 0.18,44.60 ± 0.17,80.02 ± 0.03
+Classifier max-prob,29.39 ± 1.32,38.70 ± 0.18,43.83 ± 0.13,83.57 ± 0.34

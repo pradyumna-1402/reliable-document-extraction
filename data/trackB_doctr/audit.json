@@ -1,0 +1,26 @@
+{
+  "clean": {
+    "reference_word_recall": 0.9639219015280136,
+    "exact_text_of_matched": 0.8956896551724138,
+    "reference_words_read_exactly": 0.8820033955857386,
+    "in_scope_frac": 0.9084177708495713
+  },
+  "low": {
+    "reference_word_recall": 0.9367572156196944,
+    "exact_text_of_matched": 0.876043956043956,
+    "reference_words_read_exactly": 0.8459252971137521,
+    "in_scope_frac": 0.9376026272577996
+  },
+  "medium": {
+    "reference_word_recall": 0.851018675721562,
+    "exact_text_of_matched": 0.8411534701857283,
+    "reference_words_read_exactly": 0.7304753820033956,
+    "in_scope_frac": 0.9522706209453198
+  },
+  "high": {
+    "reference_word_recall": 0.6761460101867572,
+    "exact_text_of_matched": 0.7878973105134475,
+    "reference_words_read_exactly": 0.5471137521222411,
+    "in_scope_frac": 0.9586488060570763
+  }
+}

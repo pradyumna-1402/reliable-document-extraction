@@ -1,0 +1,22 @@
+{
+  "variant": "B2",
+  "seed": 1,
+  "steps": 1000,
+  "bs": 16,
+  "micro": 0,
+  "max_step_sec": 120,
+  "lr": 5e-05,
+  "gate_lr": 0.003,
+  "head_lr": 0.0001,
+  "lam": 1.0,
+  "mask_tau": null,
+  "warmup": 0.1,
+  "eval_every": 200,
+  "out": "runs/B2_s1",
+  "no_test": false,
+  "keep_ckpt": false,
+  "augment": true,
+  "gate": false,
+  "conf_feat": false,
+  "consistency": false
+}

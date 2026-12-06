@@ -1,0 +1,497 @@
+{
+  "_ceiling": {
+    "A:clean": {
+      "values_f1": 90.98548510313216,
+      "values_f1_lenient": 90.98548510313216,
+      "values_receipt_exact": 41.0
+    },
+    "B:clean": {
+      "values_f1": 34.87762237762237,
+      "values_f1_lenient": 38.28671328671329,
+      "values_receipt_exact": 2.0
+    },
+    "B:low": {
+      "values_f1": 37.828215398308856,
+      "values_f1_lenient": 41.922563417890515,
+      "values_receipt_exact": 3.0
+    },
+    "B:medium": {
+      "values_f1": 31.04254324450678,
+      "values_f1_lenient": 34.128097241701724,
+      "values_receipt_exact": 0.0
+    },
+    "B:high": {
+      "values_f1": 16.210635002581313,
+      "values_f1_lenient": 19.308208569953536,
+      "values_receipt_exact": 0.0
+    }
+  },
+  "B1": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.14834140887066,
+        "field_value_f1": 92.51035001881822,
+        "field_value_f1_lenient": 92.51035001881822,
+        "receipt_exact": 66.0,
+        "values_f1": 87.40966146823888,
+        "values_f1_lenient": 87.40966146823888,
+        "values_receipt_exact": 32.0
+      },
+      "B:clean": {
+        "entity_f1": 54.865771812080524,
+        "field_value_f1": 28.08607021517554,
+        "field_value_f1_lenient": 30.275575688939227,
+        "receipt_exact": 2.0,
+        "values_f1": 30.203755493407908,
+        "values_f1_lenient": 31.961646024770275,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 58.2323912068192,
+        "field_value_f1": 31.156569630212427,
+        "field_value_f1_lenient": 33.75295043273013,
+        "receipt_exact": 1.0,
+        "values_f1": 33.278282411230386,
+        "values_f1_lenient": 35.92072667217176,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 55.637616937469225,
+        "field_value_f1": 25.184577522559476,
+        "field_value_f1_lenient": 27.481542247744052,
+        "receipt_exact": 1.0,
+        "values_f1": 27.280701754385966,
+        "values_f1_lenient": 29.561403508771928,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 39.77695167286245,
+        "field_value_f1": 12.477558348294435,
+        "field_value_f1_lenient": 14.003590664272892,
+        "receipt_exact": 0.0,
+        "values_f1": 13.681710213776721,
+        "values_f1_lenient": 15.391923990498812,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572542
+  },
+  "B2": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.38034983252699,
+        "field_value_f1": 92.14580984592257,
+        "field_value_f1_lenient": 92.14580984592257,
+        "receipt_exact": 68.0,
+        "values_f1": 88.05175038051749,
+        "values_f1_lenient": 88.05175038051749,
+        "values_receipt_exact": 36.0
+      },
+      "B:clean": {
+        "entity_f1": 54.85164394546912,
+        "field_value_f1": 27.111272200072484,
+        "field_value_f1_lenient": 29.1409931134469,
+        "receipt_exact": 2.0,
+        "values_f1": 29.334365325077393,
+        "values_f1_lenient": 31.03715170278638,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 59.652173913043484,
+        "field_value_f1": 30.23344814389591,
+        "field_value_f1_lenient": 32.68274014542671,
+        "receipt_exact": 1.0,
+        "values_f1": 32.67286696320259,
+        "values_f1_lenient": 35.341690254751306,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 57.71619684663163,
+        "field_value_f1": 25.28,
+        "field_value_f1_lenient": 27.440000000000005,
+        "receipt_exact": 1.0,
+        "values_f1": 27.832830676432575,
+        "values_f1_lenient": 29.98707453683757,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 44.24019607843137,
+        "field_value_f1": 12.644701691896707,
+        "field_value_f1_lenient": 14.06945681211042,
+        "receipt_exact": 0.0,
+        "values_f1": 13.595874355368027,
+        "values_f1_lenient": 15.189873417721516,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572542
+  },
+  "B3": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 93.68029739776951,
+        "field_value_f1": 91.44144144144146,
+        "field_value_f1_lenient": 91.44144144144146,
+        "receipt_exact": 66.0,
+        "values_f1": 87.36681887366818,
+        "values_f1_lenient": 87.36681887366818,
+        "values_receipt_exact": 36.0
+      },
+      "B:clean": {
+        "entity_f1": 58.163689239717485,
+        "field_value_f1": 28.29341317365269,
+        "field_value_f1_lenient": 30.38922155688623,
+        "receipt_exact": 2.0,
+        "values_f1": 30.178217821782177,
+        "values_f1_lenient": 31.920792079207917,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 60.549645390070914,
+        "field_value_f1": 30.906967691708836,
+        "field_value_f1_lenient": 33.39820942000779,
+        "receipt_exact": 1.0,
+        "values_f1": 33.442088091354,
+        "values_f1_lenient": 36.13376835236542,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 56.89404934687954,
+        "field_value_f1": 25.22231204527082,
+        "field_value_f1_lenient": 27.485852869846404,
+        "receipt_exact": 1.0,
+        "values_f1": 27.75616083009079,
+        "values_f1_lenient": 30.17725897103329,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 42.84844796104687,
+        "field_value_f1": 12.760301284891447,
+        "field_value_f1_lenient": 14.089499335400973,
+        "receipt_exact": 0.0,
+        "values_f1": 14.038371548900324,
+        "values_f1_lenient": 15.44220870379036,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125576382
+  },
+  "B4": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.40298507462687,
+        "field_value_f1": 92.31348907309722,
+        "field_value_f1_lenient": 92.31348907309722,
+        "receipt_exact": 69.0,
+        "values_f1": 88.02440884820749,
+        "values_f1_lenient": 88.02440884820749,
+        "values_receipt_exact": 37.0
+      },
+      "B:clean": {
+        "entity_f1": 52.707856598016775,
+        "field_value_f1": 26.04780048493246,
+        "field_value_f1_lenient": 27.987530308278487,
+        "receipt_exact": 2.0,
+        "values_f1": 28.316610925306573,
+        "values_f1_lenient": 30.026012634708287,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 57.397202204323875,
+        "field_value_f1": 29.191616766467064,
+        "field_value_f1_lenient": 31.511976047904188,
+        "receipt_exact": 1.0,
+        "values_f1": 31.487341772151893,
+        "values_f1_lenient": 33.93987341772152,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 53.17276516905976,
+        "field_value_f1": 24.318004676539363,
+        "field_value_f1_lenient": 26.26656274356976,
+        "receipt_exact": 1.0,
+        "values_f1": 26.812816188870148,
+        "values_f1_lenient": 28.920741989881954,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 39.39570017431726,
+        "field_value_f1": 12.077087794432547,
+        "field_value_f1_lenient": 13.533190578158457,
+        "receipt_exact": 0.0,
+        "values_f1": 13.272727272727272,
+        "values_f1_lenient": 15.0,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572542
+  },
+  "A1": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 95.0354609929078,
+        "field_value_f1": 92.80060309084057,
+        "field_value_f1_lenient": 92.80060309084057,
+        "receipt_exact": 70.0,
+        "values_f1": 88.02440884820749,
+        "values_f1_lenient": 88.02440884820749,
+        "values_receipt_exact": 37.0
+      },
+      "B:clean": {
+        "entity_f1": 56.03864734299516,
+        "field_value_f1": 27.57366315023645,
+        "field_value_f1_lenient": 29.610767551837036,
+        "receipt_exact": 2.0,
+        "values_f1": 29.8252427184466,
+        "values_f1_lenient": 31.611650485436893,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 60.33274956217163,
+        "field_value_f1": 30.265691182133235,
+        "field_value_f1_lenient": 32.73007316134001,
+        "receipt_exact": 1.0,
+        "values_f1": 32.966136270909836,
+        "values_f1_lenient": 35.65891472868217,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 57.831325301204814,
+        "field_value_f1": 25.463336019339245,
+        "field_value_f1_lenient": 27.719580983078163,
+        "receipt_exact": 1.0,
+        "values_f1": 28.038194444444443,
+        "values_f1_lenient": 30.29513888888889,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 42.73607748184019,
+        "field_value_f1": 12.70962047661077,
+        "field_value_f1_lenient": 13.857016769638127,
+        "receipt_exact": 0.0,
+        "values_f1": 13.638486688463336,
+        "values_f1_lenient": 14.946286781877626,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572639
+  },
+  "A2": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.28464699290251,
+        "field_value_f1": 92.3425122595247,
+        "field_value_f1_lenient": 92.3425122595247,
+        "receipt_exact": 68.0,
+        "values_f1": 87.82907287294925,
+        "values_f1_lenient": 87.82907287294925,
+        "values_receipt_exact": 36.0
+      },
+      "B:clean": {
+        "entity_f1": 58.15126050420169,
+        "field_value_f1": 28.6578449905482,
+        "field_value_f1_lenient": 30.775047258979203,
+        "receipt_exact": 2.0,
+        "values_f1": 30.469371519490846,
+        "values_f1_lenient": 32.14001591089896,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 61.939615736505026,
+        "field_value_f1": 31.45258103241297,
+        "field_value_f1_lenient": 34.01360544217687,
+        "receipt_exact": 1.0,
+        "values_f1": 33.38884263114071,
+        "values_f1_lenient": 36.13655287260617,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 57.94392523364487,
+        "field_value_f1": 25.573770491803277,
+        "field_value_f1_lenient": 27.86885245901639,
+        "receipt_exact": 1.0,
+        "values_f1": 27.775359164127117,
+        "values_f1_lenient": 30.126251632564216,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 44.196151458721296,
+        "field_value_f1": 12.853932584269662,
+        "field_value_f1_lenient": 14.292134831460674,
+        "receipt_exact": 0.0,
+        "values_f1": 14.056603773584905,
+        "values_f1_lenient": 15.660377358490566,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572542
+  },
+  "Full": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.74860335195532,
+        "field_value_f1": 92.7416321925536,
+        "field_value_f1_lenient": 92.7416321925536,
+        "receipt_exact": 67.0,
+        "values_f1": 87.8568709554625,
+        "values_f1_lenient": 87.8568709554625,
+        "values_receipt_exact": 36.0
+      },
+      "B:clean": {
+        "entity_f1": 56.174334140435825,
+        "field_value_f1": 27.342325920524967,
+        "field_value_f1_lenient": 29.310973386802768,
+        "receipt_exact": 2.0,
+        "values_f1": 29.313687475765803,
+        "values_f1_lenient": 31.019775106630476,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 61.15266168059833,
+        "field_value_f1": 30.39443155452436,
+        "field_value_f1_lenient": 32.94663573085847,
+        "receipt_exact": 1.0,
+        "values_f1": 32.77619241744802,
+        "values_f1_lenient": 35.46677537708928,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 57.74580335731415,
+        "field_value_f1": 25.200642054574633,
+        "field_value_f1_lenient": 27.447833065810595,
+        "receipt_exact": 1.0,
+        "values_f1": 27.773000859845233,
+        "values_f1_lenient": 30.094582975064494,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 44.34993924665857,
+        "field_value_f1": 12.566371681415928,
+        "field_value_f1_lenient": 13.982300884955754,
+        "receipt_exact": 0.0,
+        "values_f1": 13.83824216923796,
+        "values_f1_lenient": 15.427769985974754,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572639
+  },
+  "A1v2": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.88615154908547,
+        "field_value_f1": 92.49905767056163,
+        "field_value_f1_lenient": 92.49905767056163,
+        "receipt_exact": 67.0,
+        "values_f1": 87.82907287294925,
+        "values_f1_lenient": 87.82907287294925,
+        "values_receipt_exact": 36.0
+      },
+      "B:clean": {
+        "entity_f1": 54.421768707483,
+        "field_value_f1": 27.134587554269178,
+        "field_value_f1_lenient": 29.160636758321278,
+        "receipt_exact": 2.0,
+        "values_f1": 29.210019267822734,
+        "values_f1_lenient": 30.982658959537574,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 61.12099644128115,
+        "field_value_f1": 30.847325263568916,
+        "field_value_f1_lenient": 33.3463490823897,
+        "receipt_exact": 1.0,
+        "values_f1": 33.18275154004107,
+        "values_f1_lenient": 35.893223819301845,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 56.78294573643411,
+        "field_value_f1": 24.92917847025496,
+        "field_value_f1_lenient": 27.276406313233508,
+        "receipt_exact": 1.0,
+        "values_f1": 27.351164797239,
+        "values_f1_lenient": 29.59447799827437,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 43.49419670128283,
+        "field_value_f1": 12.616614837849847,
+        "field_value_f1_lenient": 14.127054642381164,
+        "receipt_exact": 0.0,
+        "values_f1": 13.91631405735778,
+        "values_f1_lenient": 15.608838740009404,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572639
+  },
+  "Fullv2": {
+    "suites": {
+      "A:clean": {
+        "entity_f1": 94.67411545623835,
+        "field_value_f1": 92.44076720571644,
+        "field_value_f1_lenient": 92.44076720571644,
+        "receipt_exact": 66.0,
+        "values_f1": 87.73800456968775,
+        "values_f1_lenient": 87.73800456968775,
+        "values_receipt_exact": 37.0
+      },
+      "B:clean": {
+        "entity_f1": 55.0019615535504,
+        "field_value_f1": 27.007818052594175,
+        "field_value_f1_lenient": 28.926794598436384,
+        "receipt_exact": 2.0,
+        "values_f1": 29.114405169137203,
+        "values_f1_lenient": 30.786773090079823,
+        "values_receipt_exact": 1.0
+      },
+      "B:low": {
+        "entity_f1": 59.76511526750761,
+        "field_value_f1": 30.245022970903523,
+        "field_value_f1_lenient": 32.69525267993875,
+        "receipt_exact": 1.0,
+        "values_f1": 32.7683615819209,
+        "values_f1_lenient": 35.4317998385795,
+        "values_receipt_exact": 1.0
+      },
+      "B:medium": {
+        "entity_f1": 57.428571428571416,
+        "field_value_f1": 25.209413641802954,
+        "field_value_f1_lenient": 27.44315915436777,
+        "receipt_exact": 1.0,
+        "values_f1": 27.533133817870887,
+        "values_f1_lenient": 29.841812740487388,
+        "values_receipt_exact": 0.0
+      },
+      "B:high": {
+        "entity_f1": 42.20623501199041,
+        "field_value_f1": 12.70815074496056,
+        "field_value_f1_lenient": 14.022787028922002,
+        "receipt_exact": 0.0,
+        "values_f1": 13.886300093196645,
+        "values_f1_lenient": 15.377446411929174,
+        "values_receipt_exact": 0.0
+      }
+    },
+    "e2e_latency_ms": null,
+    "ocr_latency_ms": null,
+    "params": 125572639
+  }
+}

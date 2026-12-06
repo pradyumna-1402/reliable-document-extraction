@@ -1,0 +1,13 @@
+{
+  "val_select": {
+    "interp_sup0.0": 77.54952149592104,
+    "scale_sup0.1": 77.84165839128086,
+    "scale_sup1.0": 77.2102471110839,
+    "interp_sup0.1": 77.80807203287662,
+    "interp_sup1.0": 77.27575980873566
+  },
+  "choice": {
+    "gate_mode": "scale",
+    "gate_sup_w": 0.1
+  }
+}

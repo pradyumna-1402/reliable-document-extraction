@@ -1,0 +1,172 @@
+{
+  "train_clean": {
+    "receipts": 800,
+    "ocr_words": 45657,
+    "in_scope_frac": 0.355892853231706,
+    "matched_frac_of_in_scope": 0.900424641516401,
+    "reference_word_recall": 0.6387153405277017,
+    "exact_text_of_matched": 0.5285353017565443,
+    "reference_words_read_exactly": 0.399287447720349,
+    "degradation": {
+      "blur": 0.0,
+      "rot": 0.0,
+      "contrast": 1.0,
+      "noise": 0.0,
+      "down": 1.0,
+      "jpeg": 95
+    }
+  },
+  "train_medium": {
+    "receipts": 800,
+    "ocr_words": 37622,
+    "in_scope_frac": 0.38799106905534,
+    "matched_frac_of_in_scope": 0.8632595738850448,
+    "reference_word_recall": 0.5408684876336035,
+    "exact_text_of_matched": 0.4749623045790017,
+    "reference_words_read_exactly": 0.30903082563122836,
+    "degradation": {
+      "blur": 1.0,
+      "rot": 2.0,
+      "contrast": 0.8,
+      "noise": 6.0,
+      "down": 0.85,
+      "jpeg": 45
+    }
+  },
+  "val_clean": {
+    "receipts": 100,
+    "ocr_words": 4533,
+    "in_scope_frac": 0.4630487535848224,
+    "matched_frac_of_in_scope": 0.9070986183897094,
+    "reference_word_recall": 0.6665141811527905,
+    "exact_text_of_matched": 0.45063025210084034,
+    "reference_words_read_exactly": 0.39249771271729184,
+    "degradation": {
+      "blur": 0.0,
+      "rot": 0.0,
+      "contrast": 1.0,
+      "noise": 0.0,
+      "down": 1.0,
+      "jpeg": 95
+    }
+  },
+  "val_low": {
+    "receipts": 100,
+    "ocr_words": 4798,
+    "in_scope_frac": 0.4310129220508545,
+    "matched_frac_of_in_scope": 0.8820116054158608,
+    "reference_word_recall": 0.6591948764867338,
+    "exact_text_of_matched": 0.4895833333333333,
+    "reference_words_read_exactly": 0.40850869167429094,
+    "degradation": {
+      "blur": 0.6,
+      "rot": 1.0,
+      "contrast": 0.9,
+      "noise": 3.0,
+      "down": 1.0,
+      "jpeg": 70
+    }
+  },
+  "val_medium": {
+    "receipts": 100,
+    "ocr_words": 5165,
+    "in_scope_frac": 0.37831558567279766,
+    "matched_frac_of_in_scope": 0.8311156601842374,
+    "reference_word_recall": 0.585544373284538,
+    "exact_text_of_matched": 0.44950738916256155,
+    "reference_words_read_exactly": 0.33394327538883806,
+    "degradation": {
+      "blur": 1.0,
+      "rot": 2.0,
+      "contrast": 0.8,
+      "noise": 6.0,
+      "down": 0.85,
+      "jpeg": 45
+    }
+  },
+  "val_high": {
+    "receipts": 100,
+    "ocr_words": 5400,
+    "in_scope_frac": 0.3314814814814815,
+    "matched_frac_of_in_scope": 0.7446927374301676,
+    "reference_word_recall": 0.4354986276303751,
+    "exact_text_of_matched": 0.29632408102025504,
+    "reference_words_read_exactly": 0.1806953339432754,
+    "degradation": {
+      "blur": 1.4,
+      "rot": 3.5,
+      "contrast": 0.65,
+      "noise": 10.0,
+      "down": 0.7,
+      "jpeg": 30
+    }
+  },
+  "test_clean": {
+    "receipts": 100,
+    "ocr_words": 5338,
+    "in_scope_frac": 0.4655301611090296,
+    "matched_frac_of_in_scope": 0.8933601609657947,
+    "reference_word_recall": 0.6591680814940577,
+    "exact_text_of_matched": 0.40855855855855855,
+    "reference_words_read_exactly": 0.38497453310696095,
+    "degradation": {
+      "blur": 0.0,
+      "rot": 0.0,
+      "contrast": 1.0,
+      "noise": 0.0,
+      "down": 1.0,
+      "jpeg": 95
+    }
+  },
+  "test_low": {
+    "receipts": 100,
+    "ocr_words": 4802,
+    "in_scope_frac": 0.45960016659725117,
+    "matched_frac_of_in_scope": 0.9125509741730856,
+    "reference_word_recall": 0.6353989813242784,
+    "exact_text_of_matched": 0.4543197616683218,
+    "reference_words_read_exactly": 0.3883701188455008,
+    "degradation": {
+      "blur": 0.6,
+      "rot": 1.0,
+      "contrast": 0.9,
+      "noise": 3.0,
+      "down": 1.0,
+      "jpeg": 70
+    }
+  },
+  "test_medium": {
+    "receipts": 100,
+    "ocr_words": 4303,
+    "in_scope_frac": 0.4589821055077853,
+    "matched_frac_of_in_scope": 0.9144303797468355,
+    "reference_word_recall": 0.5657894736842105,
+    "exact_text_of_matched": 0.3953488372093023,
+    "reference_words_read_exactly": 0.3030560271646859,
+    "degradation": {
+      "blur": 1.0,
+      "rot": 2.0,
+      "contrast": 0.8,
+      "noise": 6.0,
+      "down": 0.85,
+      "jpeg": 45
+    }
+  },
+  "test_high": {
+    "receipts": 100,
+    "ocr_words": 4525,
+    "in_scope_frac": 0.3571270718232044,
+    "matched_frac_of_in_scope": 0.8409653465346535,
+    "reference_word_recall": 0.4350594227504245,
+    "exact_text_of_matched": 0.2869757174392936,
+    "reference_words_read_exactly": 0.16553480475382004,
+    "degradation": {
+      "blur": 1.4,
+      "rot": 3.5,
+      "contrast": 0.65,
+      "noise": 10.0,
+      "down": 0.7,
+      "jpeg": 30
+    }
+  }
+}

@@ -1,0 +1,16 @@
+# Reported runs used the HPRC Grace modules: PyTorch 2.9.1 (CUDA 12.6), Transformers 4.55.0, Arrow 17.0.0.
+torch>=2.9
+torchvision>=0.24
+transformers>=4.55
+datasets
+huggingface_hub
+pyarrow
+numpy
+pillow
+matplotlib
+scipy
+pytesseract        # needs the Tesseract binary (brew install tesseract)
+gradio             # demo only
+python-doctr       # docTR comparison only
+sentencepiece      # Donut tokenizer (bench_external.py)
+protobuf
