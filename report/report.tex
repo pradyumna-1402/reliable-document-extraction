@@ -541,7 +541,8 @@ Gate v2 (Full) & scale, $\mu$=0.1: \textbf{77.84}; interp, $\mu$=0.1: 77.81; int
 \textbf{Photo degradations (Track B).} low: blur 0.6, rotation 1.0$^\circ$, contrast 0.9, noise 3, JPEG 70. medium: blur 1.0, rotation 2.0$^\circ$, contrast 0.8, noise 6, scale 0.85, JPEG 45. high: blur 1.4, rotation 3.5$^\circ$, contrast 0.65, noise 10, scale 0.7, JPEG 30. Alignment: an OCR word is in scope if at least 30\% of its box lies inside an annotated line, and is matched to the reference word with the largest overlap (intersection over the smaller box) if that overlap is at least 0.4.
 
 \section{Code, Team Contributions and Acknowledgments}
-\textbf{Code and deliverables.} All code, the Corrupted-CORD generator and Track B set, figures and the Gradio demo are in the project repository, \url{https://github.com/pradyumna-1402/reliable-document-extraction} (\texttt{prepare\_data.py}, \texttt{train.py}, \texttt{run\_experiments.py}, \texttt{analyze.py}, \texttt{bench\_external.py}, \texttt{bootstrap\_ci.py}, \texttt{demo.py}); the README gives the commands to reproduce every table.
+\textbf{Code and deliverables.} Repository: \url{https://github.com/pradyumna-1402/reliable-document-extraction}.\\
+It holds all code, the Corrupted-CORD generator, the result tables and figures, the Gradio demo and this report. Main scripts: \texttt{prepare\_data.py}, \texttt{train.py}, \texttt{run\_experiments.py}, \texttt{analyze.py}, \texttt{bench\_external.py}, \texttt{bootstrap\_ci.py} and \texttt{demo.py}; the README gives the commands to reproduce every table.
 
 \textbf{Team contributions.} Hari Krishna Shivanathri: data (Track A errors, Track B OCR, alignment audit). Pradyumna Yerabati Venkata: model (reliability gate, consistency loss, training pipeline, HPRC runs). Soumyadip Sarkar: evaluation (baselines B3 and B4, metrics, review score, demo). All three wrote the report.
 
