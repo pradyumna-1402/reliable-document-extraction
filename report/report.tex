@@ -325,7 +325,7 @@ Figure~\ref{fig:review} compares three ways to decide which fields to send for r
 \subsection{Comparison with industry-standard systems}\label{sec:industry}
 \begin{table}[t]
 \centering\small
-\caption{End-to-end field-value F1 against CORD's official values on the 100 test photos at four degradation levels (our models: seed 0). Ceiling: gold tags on the same OCR words with the same key-word stripping. Latency per receipt, batch 1.}
+\caption{End-to-end field-value F1 against CORD's official values on the 100 test photos at four degradation levels (our models: seed 0). Ceiling: gold tags on the same OCR words with the same key-word stripping. Latency per receipt, batch 1. All five of our variants on both engines: Appendix, Table~\ref{tab:ocrall}.}
 \label{tab:industry}
 \setlength{\tabcolsep}{4pt}
 \begin{tabular}{lrccccc|c}
@@ -354,7 +354,7 @@ To place the project in context, we ran established systems on the same degraded
 
 \textbf{OCR quality, not the tagger, is the bottleneck.} With Tesseract our pipeline reaches only 26 F1 on average, because Tesseract caps it at 30. Replacing Tesseract with docTR, with no retraining, raises the clean-photo score of Full from 29 to 78.0, within 3.3 points of its ceiling of 81.3 and 5.4 points of Donut. On gold OCR text our tagger scores 87.7, above Donut's clean-photo score. The same tagger, then, is competitive when it is given reliable text.
 
-\textbf{Robustness training helps on better OCR too.} On docTR words at high degradation, entity F1 rises from 74.4 (B1) to 78.8 (Full-v2; bootstrap interval of the difference [2.4, 6.6]), most of it from augmentation (B2 $-$ B1: +4.0 [1.6, 6.7]), and field-value F1 from 50.0 to 51.1. The gain in values is small for the reason given above: misread text stays misread.
+\textbf{Augmentation helps on better OCR too; our additions do not.} On docTR words at high degradation, entity F1 rises from 74.4 (B1) to 78.4 with augmentation alone (B2 $-$ B1: +4.0, bootstrap interval [1.6, 6.7]). Our additions do not add to this: A2 reaches 77.5, Full 77.1 (Full $-$ B2: $-$1.3 [$-$3.2, 0.8]) and Full-v2 78.8 (Appendix, Table~\ref{tab:ocrall}). Field-value F1 moves only from 50.0 to 50.3--51.1, because misread text stays misread.
 
 \textbf{Zero-shot VLMs are not yet competitive here.} Qwen2.5-VL-7B scores 32--45 F1 with 66$\times$ our tagger's parameters and 26$\times$ Donut's latency; lenient matching (case, spacing, separators) raises it only to 43.5, so the gap is not just formatting.
 
@@ -505,10 +505,37 @@ high   & 35.7\% & 84.1\% & 43.5\% & 16.6\% & 67.6\% & 54.7\% \\
 \label{fig:gate}
 \end{figure}
 
+\begin{table}[H]
+\centering\small
+\caption{Our seed-0 models on real OCR words from each engine, all test degradation levels: entity F1 (against aligned tags) and field-value F1 (against CORD's official values, key words stripped). Figure~\ref{fig:industry} plots the B1 and Full-v2 rows.}
+\label{tab:ocrall}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc|ccccc}
+\toprule
+& \multicolumn{4}{c|}{Entity F1} & \multicolumn{5}{c}{Field-value F1}\\
+Model & Clean & Low & Medium & High & Clean & Low & Medium & High & Avg\\
+\midrule
+\multicolumn{10}{l}{\textit{docTR words}}\\
+B1       & 91.8 & 90.6 & 85.2 & 74.4 & 78.1 & 75.6 & 63.9 & 50.0 & 66.9\\
+B2       & 91.8 & 90.1 & 86.5 & 78.4 & 77.9 & 75.5 & 64.7 & 50.4 & 67.1\\
+A2       & 91.6 & 91.0 & 85.9 & 77.5 & 77.9 & 75.9 & 64.5 & 50.7 & 67.3\\
+Full     & 92.3 & 90.5 & 87.0 & 77.1 & 78.0 & 75.5 & 64.5 & 50.3 & 67.1\\
+Full-v2  & 92.1 & 90.7 & 86.6 & 78.8 & 77.9 & 75.8 & 64.7 & 51.1 & 67.4\\
+\midrule
+\multicolumn{10}{l}{\textit{Tesseract words}}\\
+B1       & 54.9 & 58.2 & 55.6 & 39.8 & 30.2 & 33.3 & 27.3 & 13.7 & 26.1\\
+B2       & 54.9 & 59.7 & 57.7 & 44.2 & 29.3 & 32.7 & 27.8 & 13.6 & 25.9\\
+A2       & 58.2 & 61.9 & 57.9 & 44.2 & 30.5 & 33.4 & 27.8 & 14.1 & 26.4\\
+Full     & 56.2 & 61.2 & 57.7 & 44.3 & 29.3 & 32.8 & 27.8 & 13.8 & 25.9\\
+Full-v2  & 55.0 & 59.8 & 57.4 & 42.2 & 29.1 & 32.8 & 27.5 & 13.9 & 25.8\\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \begin{figure}[H]
 \centering
 \includegraphics[width=0.72\linewidth]{fig_external_comparison.png}
-\caption{End-to-end comparison on the same test photos. The gap between our two OCR engines (solid vs.\ dashed) is far larger than the gap between our model variants (grey vs.\ pink), or between our docTR pipeline and Donut.}
+\caption{End-to-end comparison on the same test photos. The gap between our two OCR engines (solid vs.\ dashed) is far larger than the gap between our model variants (grey vs.\ pink), or between our docTR pipeline and Donut. Our curves are the B1 and Full-v2 rows of Table~\ref{tab:ocrall}.}
 \label{fig:industry}
 \end{figure}
 
